@@ -77,7 +77,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.example.data.LocalStudioRepository
 import com.example.data.PreferencesManager
 import com.example.data.StudioRepository
 import com.example.data.model.CartItem
@@ -150,11 +149,9 @@ fun StudioPixyAppRoot(auth: FirebaseAuth? = null) {
         if (isReadyForMainContent) {
             val firebaseAuth = remember(auth, context) { auth ?: safeFirebaseAuth(context) }
             if (firebaseAuth == null) {
-                AuthenticatedStudioApp(
-                    useCloudBackend = false,
-                    currentUserId = "local_guest",
-                    currentUserName = "Guest Customer",
-                    currentUserEmail = ""
+                AuthScreen(
+                    onAuthSuccess = {},
+                    firebaseUnavailable = true
                 )
             } else {
                 val currentUser by firebaseAuth.authStateFlow()
@@ -165,7 +162,6 @@ fun StudioPixyAppRoot(auth: FirebaseAuth? = null) {
                 } else {
                     key(user.uid) {
                         AuthenticatedStudioApp(
-                            useCloudBackend = true,
                             currentUserId = user.uid,
                             currentUserName = user.displayName ?: "Customer",
                             currentUserEmail = user.email ?: ""
@@ -227,7 +223,6 @@ private fun StudioSplashScreen() {
 
 @Composable
 private fun AuthenticatedStudioApp(
-    useCloudBackend: Boolean,
     currentUserId: String,
     currentUserName: String,
     currentUserEmail: String
@@ -237,17 +232,12 @@ private fun AuthenticatedStudioApp(
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val viewModel: StudioViewModel = viewModel(
-        key = "${useCloudBackend}_$currentUserId",
+        key = "cloud_$currentUserId",
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY])
-                val dataSource = if (useCloudBackend) {
-                    StudioRepository(app)
-                } else {
-                    LocalStudioRepository()
-                }
                 StudioViewModel(
-                    repository = dataSource,
+                    repository = StudioRepository(app),
                     preferences = PreferencesManager(app),
                     currentUserId = currentUserId,
                     currentUserName = currentUserName,
@@ -439,7 +429,8 @@ private fun AuthenticatedStudioApp(
                             },
                             onOrderService = { svc -> activeOrderSheetService = svc },
                             onAddToCart = { svc -> viewModel.addToCart(svc, 1) },
-                            onOpenStudioTab = { navigateToTab(StudioRoutes.ROUTE_STUDIO) }
+                            onOpenStudioTab = { navigateToTab(StudioRoutes.ROUTE_STUDIO) },
+                            onRetryServices = viewModel::refreshServices
                         )
                     }
 
@@ -453,7 +444,8 @@ private fun AuthenticatedStudioApp(
                             onSearchQueryChange = viewModel::updateSearchQuery,
                             onSelectCategory = viewModel::selectCategory,
                             onAddToCart = { svc -> viewModel.addToCart(svc, 1) },
-                            onOrderService = { svc -> activeOrderSheetService = svc }
+                            onOrderService = { svc -> activeOrderSheetService = svc },
+                            onRetryServices = viewModel::refreshServices
                         )
                     }
 
@@ -559,7 +551,8 @@ private fun AuthenticatedStudioApp(
                             onUpdateAdminPasscode = viewModel::updateAdminPasscode,
                             onSignOutToSwitchAccount = {
                                 signOutUser(credentialManager, scope)
-                            }
+                            },
+                            onRetryServices = viewModel::refreshServices
                         )
                     }
                 }

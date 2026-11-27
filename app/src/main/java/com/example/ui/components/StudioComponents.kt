@@ -61,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -266,6 +267,8 @@ fun StudioServiceImage(
                     model = imageBytes,
                     contentDescription = contentDescription,
                     contentScale = contentScale,
+                    placeholder = painterResource(R.drawable.img_frames_showcase),
+                    error = painterResource(R.drawable.img_frames_showcase),
                     modifier = modifier
                 )
             } else {
@@ -277,6 +280,8 @@ fun StudioServiceImage(
                 model = imageKey,
                 contentDescription = contentDescription,
                 contentScale = contentScale,
+                placeholder = painterResource(R.drawable.img_frames_showcase),
+                error = painterResource(R.drawable.img_frames_showcase),
                 modifier = modifier
             )
         }

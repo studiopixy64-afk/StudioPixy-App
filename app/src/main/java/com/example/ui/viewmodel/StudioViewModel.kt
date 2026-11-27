@@ -22,6 +22,8 @@ import com.example.data.model.StudioReview
 import com.example.data.model.StudioService
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -31,7 +33,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -89,18 +95,52 @@ class StudioViewModel(
             DefaultStudioSeed.DEFAULT_ADMIN_PASSCODE
         )
 
-    val servicesState: StateFlow<UiState<List<StudioService>>> = repository.observeServices()
-        .map<List<StudioService>, UiState<List<StudioService>>> { UiState.Success(it) }
-        .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            val root = firestoreError ?: error
-            Log.w(TAG, "Error observing services", root)
-            emit(UiState.Error(root.message ?: "Unable to load studio services"))
+    private val _servicesRefreshTrigger = MutableStateFlow(0)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val servicesState: StateFlow<UiState<List<StudioService>>> = _servicesRefreshTrigger
+        .flatMapLatest { attempt ->
+            flow {
+                if (attempt > 0) {
+                    emit(UiState.Loading)
+                }
+                emitAll(
+                    repository.observeServices()
+                        .map<List<StudioService>, UiState<List<StudioService>>> { UiState.Success(it) }
+                        .retryWhen { cause, retryAttempt ->
+                            val firestoreError = generateSequence(cause) { it.cause }
+                                .filterIsInstance<FirebaseFirestoreException>()
+                                .firstOrNull()
+                            if (firestoreError == null && cause is CancellationException) throw cause
+                            val isTransient = firestoreError?.code == FirebaseFirestoreException.Code.UNAVAILABLE ||
+                                firestoreError?.code == FirebaseFirestoreException.Code.DEADLINE_EXCEEDED ||
+                                firestoreError?.code == FirebaseFirestoreException.Code.ABORTED ||
+                                firestoreError?.code == FirebaseFirestoreException.Code.INTERNAL
+                            if (isTransient && retryAttempt < 3L) {
+                                Log.w(TAG, "Transient Firestore error observing services (attempt ${retryAttempt + 1}), retrying...", firestoreError)
+                                delay(1500L * (retryAttempt + 1L))
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        .catch { error ->
+                            val firestoreError = generateSequence(error) { it.cause }
+                                .filterIsInstance<FirebaseFirestoreException>()
+                                .firstOrNull()
+                            if (firestoreError == null && error is CancellationException) throw error
+                            val root = firestoreError ?: error
+                            Log.w(TAG, "Error observing services", root)
+                            emit(UiState.Error(root.message ?: "Unable to load studio services"))
+                        }
+                )
+            }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    fun refreshServices() {
+        _servicesRefreshTrigger.update { it + 1 }
+    }
 
     val filteredServices: StateFlow<List<StudioService>> = combine(
         servicesState,
@@ -115,7 +155,7 @@ class StudioViewModel(
                 service.name.lowercase().contains(q) ||
                 service.nameHindi.lowercase().contains(q) ||
                 service.description.lowercase().contains(q)
-            matchesCat && matchesQuery
+            service.active && matchesCat && matchesQuery
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 

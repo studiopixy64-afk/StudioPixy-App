@@ -115,13 +115,17 @@ jobs:
           fi
           echo "Android SDK packages verified."
 
-      - name: Create temporary debug keystore
+      - name: Setup debug keystore matching Firebase SHA-1
         id: create_keystore
         run: |
           set -euo pipefail
           KEYTOOL_BIN="keytool"
           if [ -n "${JAVA_HOME:-}" ] && [ -x "${JAVA_HOME}/bin/keytool" ]; then
             KEYTOOL_BIN="${JAVA_HOME}/bin/keytool"
+          fi
+          if [ ! -f "./debug.keystore" ] && [ -f "./debug.keystore.base64" ]; then
+            echo "Decoding committed ./debug.keystore.base64 to ./debug.keystore..."
+            tr -d '\r\n' < ./debug.keystore.base64 | base64 -d > ./debug.keystore
           fi
           if [ ! -f "./debug.keystore" ]; then
             KEYTOOL_LOG="${RUNNER_TEMP:-/tmp}/keytool-create.log"
@@ -142,17 +146,19 @@ jobs:
             rm -f "$KEYTOOL_LOG"
           fi
           if [ ! -f "./debug.keystore" ] || [ ! -s "./debug.keystore" ]; then
-            echo "::error::Temporary debug keystore ./debug.keystore was not created."
+            echo "::error::Debug keystore ./debug.keystore was not created."
             exit 1
           fi
-          echo "Temporary debug keystore is ready at ./debug.keystore"
+          "$KEYTOOL_BIN" -list -v -keystore ./debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:' || true
+          echo "Debug keystore is ready at ./debug.keystore"
 
       - name: Build debug APK
         id: build_apk
         run: |
           set -euo pipefail
           if [ ! -f "app/google-services.json" ]; then
-            echo "::warning::app/google-services.json was not found in the repository checkout. If compilation fails on default_web_client_id, ensure app/google-services.json is committed."
+            echo "::error::app/google-services.json was not found in the repository checkout. Ensure app/google-services.json is committed."
+            exit 1
           fi
           GRADLE_LOG="${RUNNER_TEMP:-/tmp}/gradle-assembleDebug.log"
           GRADLE_ERR_FILE="${RUNNER_TEMP:-/tmp}/gradle-error-summary.txt"

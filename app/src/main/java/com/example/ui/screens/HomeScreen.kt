@@ -33,17 +33,20 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,11 +66,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
-import com.example.data.DefaultStudioSeed
 import com.example.data.model.BusinessConfig
 import com.example.data.model.ServiceCategory
 import com.example.data.model.StudioService
@@ -75,6 +79,7 @@ import com.example.ui.theme.AtelierCharcoal
 import com.example.ui.theme.BurnishedBronze
 import com.example.ui.theme.CardBorderGold
 import com.example.ui.theme.ChampagneGold
+import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.IvoryCream
 import com.example.ui.theme.MutedSilver
 import com.example.ui.theme.ObsidianBlack
@@ -96,12 +101,15 @@ fun HomeScreen(
     onSelectCategory: (ServiceCategory?) -> Unit,
     onOrderService: (StudioService) -> Unit,
     onAddToCart: (StudioService) -> Unit,
-    onOpenStudioTab: () -> Unit
+    onOpenStudioTab: () -> Unit,
+    onRetryServices: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val services = (servicesState as? UiState.Success)?.data
-        ?.takeIf { it.isNotEmpty() }
-        ?: DefaultStudioSeed.starterServices().map { (id, svc) -> svc.copy(id = id) }
+    val services = remember(servicesState) {
+        (servicesState as? UiState.Success)?.data
+            ?.filter { it.active }
+            .orEmpty()
+    }
 
     val popularFrames = services.filter { it.categoryEnum == ServiceCategory.PHOTO_FRAMES }
         .sortedByDescending { it.popular }
@@ -116,7 +124,8 @@ fun HomeScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(ObsidianBlack),
+            .background(ObsidianBlack)
+            .testTag("home_lazy_column"),
         contentPadding = PaddingValues(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
@@ -470,76 +479,211 @@ fun HomeScreen(
             }
         }
 
-        // 5. Popular Photo Frames Carousel
-        item {
-            Column {
-                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    SectionHeader(
-                        title = if (hindiMode) "लोकप्रिय फोटो फ्रेम • Photo Frames" else "Popular Photo Frames",
-                        actionLabel = "View All",
-                        onActionClick = { onSelectCategory(ServiceCategory.PHOTO_FRAMES) }
-                    )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(popularFrames, key = { it.id.ifBlank { it.name } }) { frame ->
-                        HorizontalHighlightCard(
-                            service = frame,
-                            hindiMode = hindiMode,
-                            onOrderClick = { onOrderService(frame) },
-                            onAddToCart = { onAddToCart(frame) }
-                        )
+        // 5-7. Live Catalog Carousels or Loading/Error/Empty States
+        when (servicesState) {
+            is UiState.Loading -> {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = AtelierCharcoal),
+                        border = BorderStroke(1.dp, CardBorderGold),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .testTag("home_services_loading_card")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = ChampagneGold,
+                                strokeWidth = 2.5.dp,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = if (hindiMode) "लाइव रेट लोड हो रहे हैं..." else "Loading live Studio Pixy catalog...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = IvoryCream
+                            )
+                        }
                     }
                 }
             }
-        }
-
-        // 6. Passport Photo Packages
-        item {
-            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                SectionHeader(
-                    title = if (hindiMode) "पासपोर्ट फोटो पैकेज • Passport Photos" else "Passport Photo Packages",
-                    actionLabel = "All",
-                    onActionClick = { onSelectCategory(ServiceCategory.PASSPORT_PHOTO) }
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    passportPackages.forEach { pkg ->
-                        CompactPackageRow(
-                            service = pkg,
-                            hindiMode = hindiMode,
-                            onOrderClick = { onOrderService(pkg) }
-                        )
+            is UiState.Error -> {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = AtelierCharcoal),
+                        border = BorderStroke(1.dp, CrimsonAlert.copy(alpha = 0.6f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .testTag("home_services_error_card")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.WarningAmber,
+                                contentDescription = null,
+                                tint = CrimsonAlert,
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Unable to sync live catalog",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = IvoryCream
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = servicesState.message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MutedSilver,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(
+                                onClick = onRetryServices,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ChampagneGold,
+                                    contentColor = ObsidianBlack
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.testTag("home_services_retry_button")
+                            ) {
+                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Retry", fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }
-        }
+            is UiState.Success -> {
+                if (services.isEmpty()) {
+                    item {
+                        Card(
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = AtelierCharcoal),
+                            border = BorderStroke(1.dp, CardBorderGold),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .testTag("home_services_empty_card")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = "No active studio services published yet",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = IvoryCream,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedButton(
+                                    onClick = onRetryServices,
+                                    border = BorderStroke(1.dp, ChampagneGold),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = WarmGold),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.testTag("home_services_refresh_button")
+                                ) {
+                                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Refresh Catalog")
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    if (popularFrames.isNotEmpty()) {
+                        item {
+                            Column {
+                                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                    SectionHeader(
+                                        title = if (hindiMode) "लोकप्रिय फोटो फ्रेम • Photo Frames" else "Popular Photo Frames",
+                                        actionLabel = "View All",
+                                        onActionClick = { onSelectCategory(ServiceCategory.PHOTO_FRAMES) }
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(popularFrames, key = { it.id.ifBlank { it.name } }) { frame ->
+                                        HorizontalHighlightCard(
+                                            service = frame,
+                                            hindiMode = hindiMode,
+                                            onOrderClick = { onOrderService(frame) },
+                                            onAddToCart = { onAddToCart(frame) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
 
-        // 7. Photography Packages Carousel
-        item {
-            Column {
-                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    SectionHeader(
-                        title = if (hindiMode) "फोटोग्राफी पैकेज • Photography" else "Photography Packages",
-                        actionLabel = "View All",
-                        onActionClick = { onSelectCategory(ServiceCategory.PHOTOGRAPHY_SERVICES) }
-                    )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(photographyPackages, key = { it.id.ifBlank { it.name } }) { pkg ->
-                        HorizontalHighlightCard(
-                            service = pkg,
-                            hindiMode = hindiMode,
-                            onOrderClick = { onOrderService(pkg) },
-                            onAddToCart = { onAddToCart(pkg) }
-                        )
+                    if (passportPackages.isNotEmpty()) {
+                        item {
+                            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                SectionHeader(
+                                    title = if (hindiMode) "पासपोर्ट फोटो पैकेज • Passport Photos" else "Passport Photo Packages",
+                                    actionLabel = "All",
+                                    onActionClick = { onSelectCategory(ServiceCategory.PASSPORT_PHOTO) }
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    passportPackages.forEach { pkg ->
+                                        CompactPackageRow(
+                                            service = pkg,
+                                            hindiMode = hindiMode,
+                                            onOrderClick = { onOrderService(pkg) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (photographyPackages.isNotEmpty()) {
+                        item {
+                            Column {
+                                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                    SectionHeader(
+                                        title = if (hindiMode) "फोटोग्राफी पैकेज • Photography" else "Photography Packages",
+                                        actionLabel = "View All",
+                                        onActionClick = { onSelectCategory(ServiceCategory.PHOTOGRAPHY_SERVICES) }
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(photographyPackages, key = { it.id.ifBlank { it.name } }) { pkg ->
+                                        HorizontalHighlightCard(
+                                            service = pkg,
+                                            hindiMode = hindiMode,
+                                            onOrderClick = { onOrderService(pkg) },
+                                            onAddToCart = { onAddToCart(pkg) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

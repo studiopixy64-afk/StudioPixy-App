@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -21,27 +22,35 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.data.DefaultStudioSeed
 import com.example.data.model.ServiceCategory
 import com.example.data.model.StudioService
 import com.example.ui.components.ServiceCatalogCard
 import com.example.ui.theme.ChampagneGold
+import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.IvoryCream
 import com.example.ui.theme.MutedSilver
 import com.example.ui.theme.ObsidianBlack
@@ -60,21 +69,10 @@ fun ServicesScreen(
     onSearchQueryChange: (String) -> Unit,
     onSelectCategory: (ServiceCategory?) -> Unit,
     onAddToCart: (StudioService) -> Unit,
-    onOrderService: (StudioService) -> Unit
+    onOrderService: (StudioService) -> Unit,
+    onRetryServices: () -> Unit = {}
 ) {
-    // If Firestore is still empty before first admin sync, gracefully preview starter catalog
-    val displayList = when {
-        servicesState is UiState.Success && servicesState.data.isEmpty() -> {
-            val starter = DefaultStudioSeed.starterServices().map { (id, s) -> s.copy(id = id) }
-            val q = searchQuery.trim().lowercase()
-            starter.filter { svc ->
-                val catOk = selectedCategory == null || svc.categoryEnum == selectedCategory
-                val queryOk = q.isBlank() || svc.name.lowercase().contains(q) || svc.nameHindi.lowercase().contains(q)
-                catOk && queryOk
-            }
-        }
-        else -> filteredServices.filter { it.active }
-    }
+    val displayList = filteredServices.filter { it.active }
 
     Column(
         modifier = Modifier
@@ -82,16 +80,36 @@ fun ServicesScreen(
             .background(ObsidianBlack)
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(
-                text = if (hindiMode) "सेवाएं व रेट लिस्ट • Services & Rates" else "Services & Rate List",
-                style = MaterialTheme.typography.headlineMedium,
-                color = WarmGold
-            )
-            Text(
-                text = "Live studio pricing in Indian Rupees (₹)",
-                style = MaterialTheme.typography.bodySmall,
-                color = MutedSilver
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (hindiMode) "सेवाएं व रेट लिस्ट • Services & Rates" else "Services & Rate List",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = WarmGold
+                    )
+                    Text(
+                        text = "Live studio pricing in Indian Rupees (₹)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedSilver
+                    )
+                }
+                IconButton(
+                    onClick = onRetryServices,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("services_refresh_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = "Refresh services",
+                        tint = ChampagneGold
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(12.dp))
 
             OutlinedTextField(
@@ -172,8 +190,66 @@ fun ServicesScreen(
 
         when {
             servicesState is UiState.Loading -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = ChampagneGold)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("services_loading_state"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = ChampagneGold)
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Loading live Studio Pixy services...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedSilver
+                        )
+                    }
+                }
+            }
+            servicesState is UiState.Error -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp)
+                        .testTag("services_error_state"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = Icons.Filled.WarningAmber,
+                            contentDescription = null,
+                            tint = CrimsonAlert,
+                            modifier = Modifier.size(56.dp)
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Unable to load services",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = IvoryCream
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = servicesState.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedSilver,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Button(
+                            onClick = onRetryServices,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ChampagneGold,
+                                contentColor = ObsidianBlack
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("services_retry_button")
+                        ) {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Retry", fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
             displayList.isEmpty() -> {
@@ -192,15 +268,41 @@ fun ServicesScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "No matching services found",
+                            text = if (searchQuery.isBlank() && selectedCategory == null) {
+                                "No active services available"
+                            } else {
+                                "No matching services found"
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             color = IvoryCream
                         )
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Try clearing your search filter or choosing another category.",
+                            text = if (searchQuery.isBlank() && selectedCategory == null) {
+                                "Tap Refresh to check for updated studio pricing."
+                            } else {
+                                "Try clearing your search filter or choosing another category."
+                            },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MutedSilver
+                            color = MutedSilver,
+                            textAlign = TextAlign.Center
                         )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        OutlinedButton(
+                            onClick = {
+                                if (searchQuery.isNotBlank() || selectedCategory != null) {
+                                    onSearchQueryChange("")
+                                    onSelectCategory(null)
+                                } else {
+                                    onRetryServices()
+                                }
+                            }
+                        ) {
+                            Text(
+                                text = if (searchQuery.isNotBlank() || selectedCategory != null) "Clear Filters" else "Refresh",
+                                color = WarmGold
+                            )
+                        }
                     }
                 }
             }

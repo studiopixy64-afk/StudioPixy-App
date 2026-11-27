@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -62,17 +64,30 @@ import com.example.ui.theme.WarmGold
 
 @Composable
 fun AuthScreen(
-    onAuthSuccess: () -> Unit
+    onAuthSuccess: () -> Unit,
+    firebaseUnavailable: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
-    var isCheckingSilentAuth by remember { mutableStateOf(true) }
+    var isCheckingSilentAuth by remember(firebaseUnavailable) { mutableStateOf(!firebaseUnavailable) }
     var isSigningIn by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember(firebaseUnavailable) {
+        mutableStateOf(
+            if (firebaseUnavailable) {
+                "Firebase authentication is unavailable in this build. Please verify app/google-services.json and SHA-1 configuration."
+            } else {
+                null
+            }
+        )
+    }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(firebaseUnavailable) {
+        if (firebaseUnavailable) {
+            isCheckingSilentAuth = false
+            return@LaunchedEffect
+        }
         attemptAutoSignIn(
             context = context,
             credentialManager = credentialManager,
@@ -91,6 +106,7 @@ fun AuthScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(ObsidianBlack)
+            .testTag("auth_screen_root")
     ) {
         // Atmospheric Hero Backdrop
         AsyncImage(
@@ -120,6 +136,7 @@ fun AuthScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
@@ -236,7 +253,9 @@ fun AuthScreen(
                             color = CrimsonAlert.copy(alpha = 0.14f),
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, CrimsonAlert.copy(alpha = 0.45f)),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("auth_error_banner")
                         ) {
                             Text(
                                 text = errorMessage.orEmpty(),
@@ -272,7 +291,7 @@ fun AuthScreen(
                                 }
                             )
                         },
-                        enabled = !isSigningIn && !isCheckingSilentAuth,
+                        enabled = !firebaseUnavailable && !isSigningIn && !isCheckingSilentAuth,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = ChampagneGold,
                             contentColor = ObsidianBlack,

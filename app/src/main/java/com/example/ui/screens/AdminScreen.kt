@@ -146,7 +146,8 @@ fun AdminScreen(
     onUpdateCustomer: (String, String, String, String, () -> Unit) -> Unit,
     onSaveBusinessConfig: (BusinessConfig) -> Unit,
     onUpdateAdminPasscode: (String) -> Unit,
-    onSignOutToSwitchAccount: () -> Unit
+    onSignOutToSwitchAccount: () -> Unit,
+    onRetryServices: () -> Unit = {}
 ) {
     BackHandler {
         onBack()
@@ -228,7 +229,8 @@ fun AdminScreen(
                     onUpdateCustomer = onUpdateCustomer,
                     onSaveBusinessConfig = onSaveBusinessConfig,
                     onUpdateAdminPasscode = onUpdateAdminPasscode,
-                    onSignOutToSwitchAccount = onSignOutToSwitchAccount
+                    onSignOutToSwitchAccount = onSignOutToSwitchAccount,
+                    onRetryServices = onRetryServices
                 )
             }
         }
@@ -386,7 +388,8 @@ private fun AdminDashboardTabs(
     onUpdateCustomer: (String, String, String, String, () -> Unit) -> Unit,
     onSaveBusinessConfig: (BusinessConfig) -> Unit,
     onUpdateAdminPasscode: (String) -> Unit,
-    onSignOutToSwitchAccount: () -> Unit
+    onSignOutToSwitchAccount: () -> Unit,
+    onRetryServices: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabTitles = listOf(
@@ -491,7 +494,8 @@ private fun AdminDashboardTabs(
                 isActionLoading = isActionLoading,
                 onRestoreCatalog = onRestoreCatalog,
                 onSaveService = onSaveService,
-                onDeleteService = onDeleteService
+                onDeleteService = onDeleteService,
+                onRetryServices = onRetryServices
             )
             4 -> AdminCustomersTab(
                 adminCustomersState = adminCustomersState,
@@ -513,7 +517,8 @@ private fun AdminServicesTab(
     isActionLoading: Boolean,
     onRestoreCatalog: () -> Unit,
     onSaveService: (StudioService, () -> Unit) -> Unit,
-    onDeleteService: (StudioService) -> Unit
+    onDeleteService: (StudioService) -> Unit,
+    onRetryServices: () -> Unit = {}
 ) {
     var editingService by remember { mutableStateOf<StudioService?>(null) }
     var showEditor by remember { mutableStateOf(false) }
@@ -595,11 +600,41 @@ private fun AdminServicesTab(
             }
         }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        if (servicesState is UiState.Loading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = ChampagneGold)
+            }
+        } else if (servicesState is UiState.Error) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = servicesState.message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = CrimsonAlert
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = onRetryServices,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ChampagneGold,
+                            contentColor = ObsidianBlack
+                        )
+                    ) {
+                        Text("Retry", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
             items(filtered, key = { it.id.ifBlank { it.name } }) { service ->
                 Card(
                     shape = RoundedCornerShape(16.dp),
@@ -653,6 +688,7 @@ private fun AdminServicesTab(
                     }
                 }
             }
+        }
         }
     }
 
