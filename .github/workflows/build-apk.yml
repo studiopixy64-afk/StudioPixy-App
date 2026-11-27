@@ -117,15 +117,21 @@ jobs:
 
       - name: Setup debug keystore matching Firebase SHA-1
         id: create_keystore
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
           KEYTOOL_BIN="keytool"
           if [ -n "${JAVA_HOME:-}" ] && [ -x "${JAVA_HOME}/bin/keytool" ]; then
             KEYTOOL_BIN="${JAVA_HOME}/bin/keytool"
           fi
+          if [ ! -f "./debug.keystore" ] && [ -n "${DEBUG_KEYSTORE_B64:-}" ]; then
+            echo "Decoding DEBUG_KEYSTORE_BASE64 secret to ./debug.keystore..."
+            printf '%s' "$DEBUG_KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > ./debug.keystore
+          fi
           if [ ! -f "./debug.keystore" ] && [ -f "./debug.keystore.base64" ]; then
             echo "Decoding committed ./debug.keystore.base64 to ./debug.keystore..."
-            tr -d '\r\n' < ./debug.keystore.base64 | base64 -d > ./debug.keystore
+            tr -d '\r\n ' < ./debug.keystore.base64 | base64 -d > ./debug.keystore
           fi
           if [ ! -f "./debug.keystore" ]; then
             KEYTOOL_LOG="${RUNNER_TEMP:-/tmp}/keytool-create.log"
@@ -224,6 +230,15 @@ jobs:
             exit 1
           fi
           echo "Verified debug APK: $EXPECTED_APK ($(wc -c < "$EXPECTED_APK") bytes)"
+          APK_SHA1=$(keytool -list -v -keystore ./debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | awk -F': ' '/SHA1:/{gsub(/[[:space:]]/, "", $2); print tolower(gensub(/:/, "", "g", $2)); exit}' || true)
+          echo "APK signing certificate SHA-1 (no colons): ${APK_SHA1:-unknown}"
+          if [ -n "$APK_SHA1" ] && [ -f "app/google-services.json" ]; then
+            if grep -qi "$APK_SHA1" app/google-services.json; then
+              echo "Confirmed: APK signing SHA-1 matches app/google-services.json."
+            else
+              echo "::warning::APK signing SHA-1 ($APK_SHA1) is NOT listed in app/google-services.json! Google Sign-In will fail until this SHA-1 is added to Firebase or DEBUG_KEYSTORE_BASE64 is configured."
+            fi
+          fi
 
       - name: Upload debug APK artifact
         id: upload_artifact

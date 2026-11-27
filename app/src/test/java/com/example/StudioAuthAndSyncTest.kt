@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.LocalStudioRepository
 import com.example.data.PreferencesManager
@@ -20,12 +22,15 @@ import com.example.data.model.BusinessConfig
 import com.example.data.model.ServiceCategory
 import com.example.data.model.StudioService
 import com.example.ui.auth.AuthScreen
+import com.example.ui.auth.SignInFailure
+import com.example.ui.auth.classifySignInFailure
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.ServicesScreen
 import com.example.ui.theme.StudioPixyTheme
 import com.example.ui.viewmodel.StudioViewModel
 import com.example.ui.viewmodel.UiState
 import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuthException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -274,5 +279,34 @@ class StudioAuthAndSyncTest {
         composeRule.onNodeWithText("Firestore timeout").assertIsDisplayed()
         composeRule.onNodeWithTag("services_retry_button").performClick()
         assertTrue(retried)
+    }
+
+    @Test
+    fun `default_web_client_id is bundled from google-services json`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val webClientId = context.getString(R.string.default_web_client_id)
+        assertEquals(
+            "472334771076-9ltuvtp4qmf01hrgu55e22sbdegq229v.apps.googleusercontent.com",
+            webClientId
+        )
+    }
+
+    @Test
+    fun `classifySignInFailure surfaces SHA-1 or Firebase errors instead of treating all failures as user cancellation`() {
+        val plainCancel = GetCredentialCancellationException("activity is cancelled by the user.")
+        assertTrue(classifySignInFailure(plainCancel) is SignInFailure.Cancelled)
+
+        val devConfigCancel = GetCredentialCancellationException("[28444] Developer console is not set up correctly.")
+        val devResult = classifySignInFailure(devConfigCancel) as SignInFailure.Error
+        assertTrue(devResult.message.contains("28444"))
+        assertTrue(devResult.message.contains("SHA-1/SHA-256"))
+
+        val noCred = NoCredentialException("No credentials available")
+        val noCredResult = classifySignInFailure(noCred) as SignInFailure.Error
+        assertTrue(noCredResult.message.contains("SHA-1"))
+
+        val authDisabled = FirebaseAuthException("ERROR_OPERATION_NOT_ALLOWED", "Disabled")
+        val authResult = classifySignInFailure(authDisabled) as SignInFailure.Error
+        assertTrue(authResult.message.contains("ERROR_OPERATION_NOT_ALLOWED"))
     }
 }
