@@ -25,6 +25,7 @@ interface StudioDataSource {
     suspend fun checkIsAdmin(): Boolean
     fun observeServices(): Flow<List<StudioService>>
     suspend fun seedStarterServicesIfEmpty(): Result<Int>
+    suspend fun seedMissingMugStartersIfNeeded(): Result<Int> = Result.success(0)
     suspend fun forceRestoreStarterServices(): Result<Int>
     suspend fun saveService(service: StudioService): Result<Unit>
     suspend fun deleteService(serviceId: String): Result<Unit>

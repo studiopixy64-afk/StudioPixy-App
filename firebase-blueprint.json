@@ -9,12 +9,13 @@
         "nameHindi": { "type": "string", "description": "Simple Hindi-friendly subtitle" },
         "category": {
           "type": "string",
-          "enum": ["PHOTO_FRAMES", "PASSPORT_PHOTO", "PHOTOGRAPHY_SERVICES", "PHOTO_PRINTING"],
+          "enum": ["PHOTO_FRAMES", "PASSPORT_PHOTO", "PHOTOGRAPHY_SERVICES", "PHOTO_PRINTING", "MUG_PRINTING"],
           "description": "Service category key"
         },
         "priceInr": { "type": "integer", "description": "Editable service price in INR" },
         "unitLabel": { "type": "string", "description": "Unit label such as per frame or per package" },
         "description": { "type": "string", "description": "Service description" },
+        "availableSizes": { "type": "string", "description": "Comma-separated list of available sizes shown to customers" },
         "imageKey": { "type": "string", "description": "Drawable key, URL, or base64 data URI" },
         "popular": { "type": "boolean", "description": "Whether highlighted as popular" },
         "active": { "type": "boolean", "description": "Whether currently available" },

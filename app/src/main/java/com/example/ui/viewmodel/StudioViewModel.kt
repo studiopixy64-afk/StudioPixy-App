@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
@@ -154,7 +155,8 @@ class StudioViewModel(
             val matchesQuery = q.isBlank() ||
                 service.name.lowercase().contains(q) ||
                 service.nameHindi.lowercase().contains(q) ||
-                service.description.lowercase().contains(q)
+                service.description.lowercase().contains(q) ||
+                service.availableSizes.lowercase().contains(q)
             service.active && matchesCat && matchesQuery
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
@@ -285,8 +287,21 @@ class StudioViewModel(
             val isAdmin = repository.checkIsAdmin()
             _isAdminUser.value = isAdmin
             if (isAdmin) {
-                repository.seedStarterServicesIfEmpty()
                 startAdminStreams()
+                repository.seedStarterServicesIfEmpty()
+                viewModelScope.launch {
+                    val alreadySeeded = try {
+                        preferences.mugStarterSeeded.first()
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (!alreadySeeded) {
+                        val mugSeedRes = repository.seedMissingMugStartersIfNeeded()
+                        if (mugSeedRes.isSuccess) {
+                            preferences.setMugStarterSeeded(true)
+                        }
+                    }
+                }
             } else {
                 _adminOrdersState.value = UiState.Error(
                     "Admin Google account (${DefaultStudioSeed.ADMIN_EMAIL}) required to view all customer orders."

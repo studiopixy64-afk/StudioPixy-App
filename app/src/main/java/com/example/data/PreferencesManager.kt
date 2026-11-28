@@ -17,6 +17,7 @@ class PreferencesManager(private val context: Context) {
     private object Keys {
         val HINDI_FRIENDLY = booleanPreferencesKey("hindi_friendly_mode")
         val ADMIN_PASSCODE = stringPreferencesKey("admin_passcode")
+        val MUG_STARTER_SEEDED = booleanPreferencesKey("mug_starter_seeded")
     }
 
     val hindiFriendlyMode: Flow<Boolean> = appContext.studioDataStore.data
@@ -24,6 +25,9 @@ class PreferencesManager(private val context: Context) {
 
     val adminPasscode: Flow<String> = appContext.studioDataStore.data
         .map { prefs -> prefs[Keys.ADMIN_PASSCODE] ?: DefaultStudioSeed.DEFAULT_ADMIN_PASSCODE }
+
+    val mugStarterSeeded: Flow<Boolean> = appContext.studioDataStore.data
+        .map { prefs -> prefs[Keys.MUG_STARTER_SEEDED] ?: false }
 
     suspend fun setHindiFriendlyMode(enabled: Boolean) {
         appContext.studioDataStore.edit { prefs ->
@@ -37,6 +41,12 @@ class PreferencesManager(private val context: Context) {
             appContext.studioDataStore.edit { prefs ->
                 prefs[Keys.ADMIN_PASSCODE] = sanitized
             }
+        }
+    }
+
+    suspend fun setMugStarterSeeded(seeded: Boolean) {
+        appContext.studioDataStore.edit { prefs ->
+            prefs[Keys.MUG_STARTER_SEEDED] = seeded
         }
     }
 }

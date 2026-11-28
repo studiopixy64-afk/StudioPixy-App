@@ -70,6 +70,7 @@ fun ServicesScreen(
     onSelectCategory: (ServiceCategory?) -> Unit,
     onAddToCart: (StudioService) -> Unit,
     onOrderService: (StudioService) -> Unit,
+    onPreviewService: (StudioService) -> Unit = onOrderService,
     onRetryServices: () -> Unit = {}
 ) {
     val displayList = filteredServices.filter { it.active }
@@ -117,7 +118,7 @@ fun ServicesScreen(
                 onValueChange = onSearchQueryChange,
                 placeholder = {
                     Text(
-                        if (hindiMode) "फ्रेम, पासपोर्ट, वेडिंग खोजें..." else "Search frames, passport, wedding, prints...",
+                        if (hindiMode) "फ्रेम, मग, पासपोर्ट, वेडिंग खोजें..." else "Search frames, mugs, passport, wedding, prints...",
                         color = MutedSilver
                     )
                 },
@@ -323,7 +324,7 @@ fun ServicesScreen(
                             ServiceCatalogCard(
                                 service = service,
                                 hindiMode = hindiMode,
-                                onCardClick = { onOrderService(service) },
+                                onCardClick = { onPreviewService(service) },
                                 onAddToCart = { onAddToCart(service) },
                                 onWhatsAppOrder = { onOrderService(service) }
                             )

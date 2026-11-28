@@ -158,6 +158,42 @@ test("Services catalog: customers can read, only verified admin can mutate", asy
       updatedAt: new Date(Date.now() - 500),
     })
   );
+
+  // Admin can create, update (including availableSizes & uploaded data URL imageKey), and delete MUG_PRINTING products
+  await assertSucceeds(
+    adminDb.collection("services").doc("mug_magic_test").set({
+      ...validServicePayload(),
+      name: "Magic Heat Photo Mug",
+      nameHindi: "मैजिक फोटो मग",
+      category: "MUG_PRINTING",
+      priceInr: 449,
+      unitLabel: "per mug",
+      availableSizes: "11 oz Classic, 15 oz Large",
+      imageKey: "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+    })
+  );
+  await assertSucceeds(
+    adminDb.collection("services").doc("mug_magic_test").update({
+      priceInr: 499,
+      availableSizes: "11 oz Classic, 15 oz Large, Heart Handle",
+      updatedAt: new Date(Date.now() - 200),
+    })
+  );
+  await assertFails(
+    customerDb.collection("services").doc("mug_cust_bad").set({
+      ...validServicePayload(),
+      category: "MUG_PRINTING",
+      availableSizes: "11 oz",
+    })
+  );
+  await assertFails(
+    adminDb.collection("services").doc("mug_invalid_cat").set({
+      ...validServicePayload(),
+      category: "INVALID_CATEGORY",
+    })
+  );
+  await assertSucceeds(customerDb.collection("services").doc("mug_magic_test").get());
+  await assertSucceeds(adminDb.collection("services").doc("mug_magic_test").delete());
 });
 
 test("Business config: customer reads studio_profile, admin updates contact info", async () => {

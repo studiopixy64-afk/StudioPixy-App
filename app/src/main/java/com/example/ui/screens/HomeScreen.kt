@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.FilterFrames
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Print
@@ -100,6 +101,7 @@ fun HomeScreen(
     onOpenAdmin: () -> Unit,
     onSelectCategory: (ServiceCategory?) -> Unit,
     onOrderService: (StudioService) -> Unit,
+    onPreviewService: (StudioService) -> Unit = onOrderService,
     onAddToCart: (StudioService) -> Unit,
     onOpenStudioTab: () -> Unit,
     onRetryServices: () -> Unit = {}
@@ -112,6 +114,10 @@ fun HomeScreen(
     }
 
     val popularFrames = services.filter { it.categoryEnum == ServiceCategory.PHOTO_FRAMES }
+        .sortedByDescending { it.popular }
+        .take(6)
+
+    val mugPrintingPackages = services.filter { it.categoryEnum == ServiceCategory.MUG_PRINTING }
         .sortedByDescending { it.popular }
         .take(6)
 
@@ -428,7 +434,7 @@ fun HomeScreen(
             }
         }
 
-        // 4. Our Services (4 Categories)
+        // 4. Our Services (5 Categories including Mug Printing)
         item {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 SectionHeader(
@@ -446,14 +452,18 @@ fun HomeScreen(
                         subtitle = if (hindiMode) ServiceCategory.PHOTO_FRAMES.hindiLabel else "8 Sizes & Custom",
                         icon = Icons.Filled.FilterFrames,
                         onClick = { onSelectCategory(ServiceCategory.PHOTO_FRAMES) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("home_category_PHOTO_FRAMES")
                     )
                     CategoryGridTile(
                         title = ServiceCategory.PASSPORT_PHOTO.displayName,
                         subtitle = if (hindiMode) ServiceCategory.PASSPORT_PHOTO.hindiLabel else "5-Min Express",
                         icon = Icons.Filled.Badge,
                         onClick = { onSelectCategory(ServiceCategory.PASSPORT_PHOTO) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("home_category_PASSPORT_PHOTO")
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
@@ -466,16 +476,30 @@ fun HomeScreen(
                         subtitle = if (hindiMode) ServiceCategory.PHOTOGRAPHY_SERVICES.hindiLabel else "Wedding & Events",
                         icon = Icons.Filled.CameraAlt,
                         onClick = { onSelectCategory(ServiceCategory.PHOTOGRAPHY_SERVICES) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("home_category_PHOTOGRAPHY_SERVICES")
                     )
                     CategoryGridTile(
                         title = ServiceCategory.PHOTO_PRINTING.displayName,
                         subtitle = if (hindiMode) ServiceCategory.PHOTO_PRINTING.hindiLabel else "Prints & Restore",
                         icon = Icons.Filled.Print,
                         onClick = { onSelectCategory(ServiceCategory.PHOTO_PRINTING) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("home_category_PHOTO_PRINTING")
                     )
                 }
+                Spacer(modifier = Modifier.height(12.dp))
+                CategoryGridTile(
+                    title = ServiceCategory.MUG_PRINTING.displayName,
+                    subtitle = if (hindiMode) "${ServiceCategory.MUG_PRINTING.hindiLabel} • Custom Photo & Magic Mugs" else "Custom Photo, Magic & Couple Mugs",
+                    icon = Icons.Filled.LocalCafe,
+                    onClick = { onSelectCategory(ServiceCategory.MUG_PRINTING) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("home_category_MUG_PRINTING")
+                )
             }
         }
 
@@ -627,8 +651,38 @@ fun HomeScreen(
                                         HorizontalHighlightCard(
                                             service = frame,
                                             hindiMode = hindiMode,
+                                            onPreviewClick = { onPreviewService(frame) },
                                             onOrderClick = { onOrderService(frame) },
                                             onAddToCart = { onAddToCart(frame) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (mugPrintingPackages.isNotEmpty()) {
+                        item {
+                            Column(modifier = Modifier.testTag("home_mug_printing_section")) {
+                                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                    SectionHeader(
+                                        title = if (hindiMode) "मग प्रिंटिंग • Mug Printing" else "Mug Printing & Gifts",
+                                        actionLabel = "View All",
+                                        onActionClick = { onSelectCategory(ServiceCategory.MUG_PRINTING) }
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(mugPrintingPackages, key = { it.id.ifBlank { it.name } }) { mug ->
+                                        HorizontalHighlightCard(
+                                            service = mug,
+                                            hindiMode = hindiMode,
+                                            onPreviewClick = { onPreviewService(mug) },
+                                            onOrderClick = { onOrderService(mug) },
+                                            onAddToCart = { onAddToCart(mug) }
                                         )
                                     }
                                 }
@@ -650,6 +704,7 @@ fun HomeScreen(
                                         CompactPackageRow(
                                             service = pkg,
                                             hindiMode = hindiMode,
+                                            onPreviewClick = { onPreviewService(pkg) },
                                             onOrderClick = { onOrderService(pkg) }
                                         )
                                     }
@@ -677,6 +732,7 @@ fun HomeScreen(
                                         HorizontalHighlightCard(
                                             service = pkg,
                                             hindiMode = hindiMode,
+                                            onPreviewClick = { onPreviewService(pkg) },
                                             onOrderClick = { onOrderService(pkg) },
                                             onAddToCart = { onAddToCart(pkg) }
                                         )
@@ -909,6 +965,7 @@ private fun CategoryGridTile(
 private fun HorizontalHighlightCard(
     service: StudioService,
     hindiMode: Boolean,
+    onPreviewClick: () -> Unit,
     onOrderClick: () -> Unit,
     onAddToCart: () -> Unit
 ) {
@@ -918,7 +975,8 @@ private fun HorizontalHighlightCard(
         border = BorderStroke(1.dp, CardBorderGold),
         modifier = Modifier
             .width(210.dp)
-            .clickable(onClick = onOrderClick)
+            .clickable(onClick = onPreviewClick)
+            .testTag("home_product_card_${service.id.ifBlank { service.name }}")
     ) {
         Column {
             StudioServiceImage(
@@ -987,6 +1045,7 @@ private fun HorizontalHighlightCard(
 private fun CompactPackageRow(
     service: StudioService,
     hindiMode: Boolean,
+    onPreviewClick: () -> Unit,
     onOrderClick: () -> Unit
 ) {
     Surface(
@@ -995,7 +1054,8 @@ private fun CompactPackageRow(
         border = BorderStroke(1.dp, CardBorderGold),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOrderClick)
+            .clickable(onClick = onPreviewClick)
+            .testTag("home_compact_card_${service.id.ifBlank { service.name }}")
     ) {
         Row(
             modifier = Modifier
@@ -1029,7 +1089,8 @@ private fun CompactPackageRow(
                 Spacer(modifier = Modifier.width(10.dp))
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = WhatsAppGreen
+                    color = WhatsAppGreen,
+                    modifier = Modifier.clickable(onClick = onOrderClick)
                 ) {
                     Text(
                         text = "Order",

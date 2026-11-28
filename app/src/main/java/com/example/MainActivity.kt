@@ -89,6 +89,7 @@ import com.example.ui.components.ServiceOrderBottomSheet
 import com.example.ui.screens.AdminScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.OrdersScreen
+import com.example.ui.screens.ProductPreviewScreen
 import com.example.ui.screens.ServicesScreen
 import com.example.ui.screens.StudioInfoScreen
 import com.example.ui.theme.AtelierCharcoal
@@ -101,6 +102,7 @@ import com.example.ui.theme.StudioPixyTheme
 import com.example.ui.theme.WarmGold
 import com.example.ui.viewmodel.StudioEvent
 import com.example.ui.viewmodel.StudioViewModel
+import com.example.ui.viewmodel.UiState
 import com.example.util.IntentHelpers
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.delay
@@ -111,6 +113,7 @@ object StudioRoutes {
     const val ROUTE_ORDERS = "orders"
     const val ROUTE_STUDIO = "studio"
     const val ROUTE_ADMIN = "admin"
+    const val ROUTE_PRODUCT_PREVIEW = "product_preview"
 }
 
 private data class BottomTab(
@@ -279,6 +282,9 @@ private fun AuthenticatedStudioApp(
 
     val snackbarHostState = remember { SnackbarHostState() }
     var activeOrderSheetService by remember { mutableStateOf<StudioService?>(null) }
+    var activeOrderSheetInitialSize by remember { mutableStateOf("") }
+    var previewServiceId by remember { mutableStateOf<String?>(null) }
+    var fallbackPreviewService by remember { mutableStateOf<StudioService?>(null) }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -301,7 +307,16 @@ private fun AuthenticatedStudioApp(
     }
 
     val cartBadgeCount = cartItems.sumOf { it.quantity }
-    val showBottomChrome = currentRoute != StudioRoutes.ROUTE_ADMIN
+    val showBottomChrome = currentRoute != StudioRoutes.ROUTE_ADMIN &&
+        currentRoute != StudioRoutes.ROUTE_PRODUCT_PREVIEW
+
+    fun openProductPreview(service: StudioService) {
+        previewServiceId = service.id.ifBlank { null }
+        fallbackPreviewService = service
+        navController.navigate(StudioRoutes.ROUTE_PRODUCT_PREVIEW) {
+            launchSingleTop = true
+        }
+    }
 
     fun navigateToTab(route: String) {
         navController.navigate(route) {
@@ -427,7 +442,11 @@ private fun AuthenticatedStudioApp(
                                 viewModel.selectCategory(cat)
                                 navigateToTab(StudioRoutes.ROUTE_SERVICES)
                             },
-                            onOrderService = { svc -> activeOrderSheetService = svc },
+                            onOrderService = { svc ->
+                                activeOrderSheetInitialSize = ""
+                                activeOrderSheetService = svc
+                            },
+                            onPreviewService = { svc -> openProductPreview(svc) },
                             onAddToCart = { svc -> viewModel.addToCart(svc, 1) },
                             onOpenStudioTab = { navigateToTab(StudioRoutes.ROUTE_STUDIO) },
                             onRetryServices = viewModel::refreshServices
@@ -444,9 +463,31 @@ private fun AuthenticatedStudioApp(
                             onSearchQueryChange = viewModel::updateSearchQuery,
                             onSelectCategory = viewModel::selectCategory,
                             onAddToCart = { svc -> viewModel.addToCart(svc, 1) },
-                            onOrderService = { svc -> activeOrderSheetService = svc },
+                            onOrderService = { svc ->
+                                activeOrderSheetInitialSize = ""
+                                activeOrderSheetService = svc
+                            },
+                            onPreviewService = { svc -> openProductPreview(svc) },
                             onRetryServices = viewModel::refreshServices
                         )
+                    }
+
+                    composable(StudioRoutes.ROUTE_PRODUCT_PREVIEW) {
+                        val liveService = (servicesState as? UiState.Success)?.data
+                            ?.firstOrNull { svc -> previewServiceId != null && svc.id == previewServiceId }
+                            ?: fallbackPreviewService
+                        if (liveService != null) {
+                            ProductPreviewScreen(
+                                service = liveService,
+                                hindiMode = hindiMode,
+                                onBack = { navController.popBackStack() },
+                                onAddToCart = { svc -> viewModel.addToCart(svc, 1) },
+                                onOrderNow = { svc, chosenSize ->
+                                    activeOrderSheetInitialSize = chosenSize
+                                    activeOrderSheetService = svc
+                                }
+                            )
+                        }
                     }
 
                     composable(StudioRoutes.ROUTE_ORDERS) {
@@ -565,9 +606,13 @@ private fun AuthenticatedStudioApp(
             service = service,
             defaultCustomerName = currentUserName,
             advancePercentage = businessConfig.advancePercentageInt,
+            initialSelectedSize = activeOrderSheetInitialSize,
             hindiMode = hindiMode,
             isSubmitting = isActionLoading,
-            onDismiss = { activeOrderSheetService = null },
+            onDismiss = {
+                activeOrderSheetService = null
+                activeOrderSheetInitialSize = ""
+            },
             onAddToCart = { qty -> viewModel.addToCart(service, qty) },
             onConfirmWhatsAppOrder = { name, phone, deliveryDetails, req, qty, paymentMethod, payFullAmount, launchWa, openPay ->
                 val items = listOf(CartItem(service = service, quantity = qty))
@@ -598,6 +643,7 @@ private fun AuthenticatedStudioApp(
                     },
                     onComplete = {
                         activeOrderSheetService = null
+                        activeOrderSheetInitialSize = ""
                         if (openPay) {
                             navigateToTab(StudioRoutes.ROUTE_ORDERS)
                         }

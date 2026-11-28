@@ -114,6 +114,33 @@ class StudioRepository(
         }
     }
 
+    override suspend fun seedMissingMugStartersIfNeeded(): Result<Int> {
+        val path = "services"
+        return try {
+            requireUserId()
+            val existingMug = db.collection(path)
+                .whereEqualTo("category", com.example.data.model.ServiceCategory.MUG_PRINTING.name)
+                .limit(1)
+                .get()
+                .await()
+            if (!existingMug.isEmpty) return Result.success(0)
+
+            val batch = db.batch()
+            val mugStarters = DefaultStudioSeed.mugStarterServices()
+            mugStarters.forEach { (docId, service) ->
+                val ref = db.collection(path).document(docId)
+                batch.set(ref, service.toCreateMap())
+            }
+            batch.commit().await()
+            Result.success(mugStarters.size)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
     override suspend fun forceRestoreStarterServices(): Result<Int> {
         val path = "services"
         return try {

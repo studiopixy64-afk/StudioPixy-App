@@ -290,6 +290,7 @@ fun StudioServiceImage(
                 "drawable:img_hero_studio" -> R.drawable.img_hero_studio
                 "drawable:img_wedding_shoot" -> R.drawable.img_wedding_shoot
                 "drawable:img_printing_studio" -> R.drawable.img_printing_studio
+                "drawable:img_mug_printing" -> R.drawable.img_mug_printing
                 "drawable:img_studio_logo" -> R.drawable.img_studio_logo
                 else -> R.drawable.img_frames_showcase
             }
@@ -420,8 +421,19 @@ fun ServiceCatalogCard(
                 }
             }
 
+            if (service.availableSizes.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = if (hindiMode) "साइज़: ${service.availableSizes}" else "Sizes: ${service.availableSizes}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ChampagneGold.copy(alpha = 0.9f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
             if (service.description.isNotBlank()) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = service.description,
                     style = MaterialTheme.typography.bodySmall,
@@ -494,12 +506,13 @@ fun ServiceCatalogCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ServiceOrderBottomSheet(
     service: StudioService,
     defaultCustomerName: String,
     advancePercentage: Int = 30,
+    initialSelectedSize: String = "",
     hindiMode: Boolean,
     isSubmitting: Boolean,
     onDismiss: () -> Unit,
@@ -517,12 +530,32 @@ fun ServiceOrderBottomSheet(
     ) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val availableSizes = remember(service.id, service.availableSizes) {
+        service.parsedAvailableSizes()
+    }
+    var selectedSize by remember(service.id, initialSelectedSize) {
+        mutableStateOf(
+            when {
+                initialSelectedSize.isNotBlank() -> initialSelectedSize
+                availableSizes.isNotEmpty() -> availableSizes.first()
+                else -> ""
+            }
+        )
+    }
     var quantity by remember { mutableIntStateOf(1) }
     var customerName by remember { mutableStateOf(defaultCustomerName) }
     var customerPhone by remember { mutableStateOf("") }
     var isHomeDelivery by remember { mutableStateOf(false) }
     var deliveryDetails by remember { mutableStateOf("") }
-    var requirements by remember { mutableStateOf("") }
+    var requirements by remember(service.id, initialSelectedSize) {
+        mutableStateOf(
+            when {
+                initialSelectedSize.isNotBlank() -> "Size: $initialSelectedSize"
+                availableSizes.isNotEmpty() -> "Size: ${availableSizes.first()}"
+                else -> ""
+            }
+        )
+    }
     var payFullAmount by remember { mutableStateOf(false) }
     var paymentMethod by remember { mutableStateOf(PaymentMethod.UPI_QR) }
     var validationError by remember { mutableStateOf<String?>(null) }
@@ -761,6 +794,42 @@ fun ServiceOrderBottomSheet(
             )
 
             Spacer(modifier = Modifier.height(10.dp))
+
+            if (availableSizes.isNotEmpty()) {
+                Text(
+                    text = if (hindiMode) "साइज़ चुनें / Select Size" else "Select Size",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ChampagneGold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    availableSizes.forEachIndexed { idx, sizeOpt ->
+                        FilterChip(
+                            selected = selectedSize == sizeOpt,
+                            onClick = {
+                                selectedSize = sizeOpt
+                                val trimmedReq = requirements.trim()
+                                requirements = when {
+                                    trimmedReq.isBlank() || trimmedReq.startsWith("Size:") -> "Size: $sizeOpt"
+                                    else -> "Size: $sizeOpt | ${trimmedReq.substringAfter("|").trim()}"
+                                }
+                            },
+                            label = { Text(sizeOpt) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = ChampagneGold,
+                                selectedLabelColor = ObsidianBlack,
+                                containerColor = SlateVelvet,
+                                labelColor = IvoryCream
+                            ),
+                            modifier = Modifier.testTag("order_sheet_size_chip_$idx")
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
 
             OutlinedTextField(
                 value = requirements,

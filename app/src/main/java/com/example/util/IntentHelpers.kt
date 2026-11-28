@@ -278,7 +278,7 @@ object IntentHelpers {
     }
 
     /**
-     * Compresses a Photo Picker URI into a small JPEG data URI (<= ~100KB) for Firestore storage.
+     * Compresses a Photo Picker URI into a crisp JPEG data URI safely under Firestore's 250,000 char field limit.
      */
     fun uriToCompressedDataUrl(context: Context, uri: Uri): String? {
         return try {
@@ -287,40 +287,53 @@ object IntentHelpers {
             resolver.openInputStream(uri)?.use { stream ->
                 BitmapFactory.decodeStream(stream, null, boundsOpts)
             }
-            val maxDim = 480
-            var sampleSize = 1
-            while (boundsOpts.outWidth / sampleSize > maxDim || boundsOpts.outHeight / sampleSize > maxDim) {
-                sampleSize *= 2
-            }
-            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-            val decoded = resolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, decodeOpts)
-            } ?: return null
 
-            val ratio = minOf(
-                maxDim.toFloat() / decoded.width.coerceAtLeast(1),
-                maxDim.toFloat() / decoded.height.coerceAtLeast(1),
-                1f
+            val attempts = listOf(
+                900 to 82,
+                720 to 75,
+                560 to 68,
+                420 to 60
             )
-            val scaled = if (ratio < 1f) {
-                Bitmap.createScaledBitmap(
-                    decoded,
-                    (decoded.width * ratio).toInt().coerceAtLeast(1),
-                    (decoded.height * ratio).toInt().coerceAtLeast(1),
-                    true
+            for ((maxDim, quality) in attempts) {
+                var sampleSize = 1
+                while (boundsOpts.outWidth / sampleSize > maxDim || boundsOpts.outHeight / sampleSize > maxDim) {
+                    sampleSize *= 2
+                }
+                val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                val decoded = resolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, decodeOpts)
+                } ?: return null
+
+                val ratio = minOf(
+                    maxDim.toFloat() / decoded.width.coerceAtLeast(1),
+                    maxDim.toFloat() / decoded.height.coerceAtLeast(1),
+                    1f
                 )
-            } else {
-                decoded
+                val scaled = if (ratio < 1f) {
+                    Bitmap.createScaledBitmap(
+                        decoded,
+                        (decoded.width * ratio).toInt().coerceAtLeast(1),
+                        (decoded.height * ratio).toInt().coerceAtLeast(1),
+                        true
+                    )
+                } else {
+                    decoded
+                }
+
+                val out = ByteArrayOutputStream()
+                scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
+                val bytes = out.toByteArray()
+                if (scaled != decoded) scaled.recycle()
+                decoded.recycle()
+
+                if (bytes.size <= 170_000) {
+                    val encoded = "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    if (encoded.length <= 240_000) {
+                        return encoded
+                    }
+                }
             }
-
-            val out = ByteArrayOutputStream()
-            scaled.compress(Bitmap.CompressFormat.JPEG, 72, out)
-            val bytes = out.toByteArray()
-            if (scaled != decoded) scaled.recycle()
-            decoded.recycle()
-
-            if (bytes.size > 180_000) return null
-            "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+            null
         } catch (_: Exception) {
             null
         }

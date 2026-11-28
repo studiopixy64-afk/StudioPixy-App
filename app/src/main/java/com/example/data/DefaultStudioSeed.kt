@@ -342,10 +342,54 @@ object DefaultStudioSeed {
             priceInr = 350L,
             unitLabel = "per photo",
             description = "Repair scratches, tears, fading & optional colorization of vintage photos.",
+            availableSizes = "4x6 Print, 8x10 Print, Digital + Print",
             imageKey = "drawable:img_printing_studio",
             popular = true,
             active = true,
             sortOrder = 27L
+        )
+    ) + mugStarterServices()
+
+    fun mugStarterServices(): List<Pair<String, StudioService>> = listOf(
+        // E. MUG PRINTING
+        "mug_classic_photo" to StudioService(
+            name = "Classic Ceramic Photo Mug",
+            nameHindi = "क्लासिक फोटो प्रिंटेड मग",
+            category = ServiceCategory.MUG_PRINTING.name,
+            priceInr = 299L,
+            unitLabel = "per mug",
+            description = "High-gloss dishwasher-safe white ceramic mug with wrap-around HD sublimation photo print.",
+            availableSizes = "11 oz Classic, 15 oz Large",
+            imageKey = "drawable:img_mug_printing",
+            popular = true,
+            active = true,
+            sortOrder = 28L
+        ),
+        "mug_magic_heat" to StudioService(
+            name = "Magic Heat-Reveal Photo Mug",
+            nameHindi = "मैजिक कलर-चेंजिंग फोटो मग",
+            category = ServiceCategory.MUG_PRINTING.name,
+            priceInr = 449L,
+            unitLabel = "per mug",
+            description = "Matte black heat-sensitive mug that magically reveals your custom portrait when hot beverage is poured.",
+            availableSizes = "11 oz Black Matte, 11 oz Heart Handle",
+            imageKey = "drawable:img_mug_printing",
+            popular = true,
+            active = true,
+            sortOrder = 29L
+        ),
+        "mug_couple_combo" to StudioService(
+            name = "Couple & Anniversary Mug Set",
+            nameHindi = "कपल व गिफ्ट मग सेट",
+            category = ServiceCategory.MUG_PRINTING.name,
+            priceInr = 549L,
+            unitLabel = "set of 2 mugs",
+            description = "Matched two-mug gift box printed with couple portraits, custom names, and anniversary dates.",
+            availableSizes = "11 oz Pair (2 Mugs), 15 oz Pair (2 Mugs)",
+            imageKey = "drawable:img_mug_printing",
+            popular = false,
+            active = true,
+            sortOrder = 30L
         )
     )
 }

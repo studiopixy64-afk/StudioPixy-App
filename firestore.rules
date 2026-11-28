@@ -38,10 +38,11 @@ service cloud.firestore {
     function isValidService(data) {
       return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
              data.nameHindi is string && data.nameHindi.size() <= 100 &&
-             data.category in ['PHOTO_FRAMES', 'PASSPORT_PHOTO', 'PHOTOGRAPHY_SERVICES', 'PHOTO_PRINTING'] &&
+             data.category in ['PHOTO_FRAMES', 'PASSPORT_PHOTO', 'PHOTOGRAPHY_SERVICES', 'PHOTO_PRINTING', 'MUG_PRINTING'] &&
              data.priceInr is int && data.priceInr >= 0 && data.priceInr <= 10000000 &&
              data.unitLabel is string && data.unitLabel.size() >= 1 && data.unitLabel.size() <= 40 &&
              data.description is string && data.description.size() <= 400 &&
+             (!('availableSizes' in data) || (data.availableSizes is string && data.availableSizes.size() <= 200)) &&
              data.imageKey is string && data.imageKey.size() <= 250000 &&
              data.popular is bool &&
              data.active is bool &&
@@ -149,14 +150,14 @@ service cloud.firestore {
       allow create: if isAdmin() &&
                        isValidId(serviceId) &&
                        incoming().keys().hasAll(['name', 'nameHindi', 'category', 'priceInr', 'unitLabel', 'description', 'imageKey', 'popular', 'active', 'sortOrder', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['name', 'nameHindi', 'category', 'priceInr', 'unitLabel', 'description', 'imageKey', 'popular', 'active', 'sortOrder', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'nameHindi', 'category', 'priceInr', 'unitLabel', 'description', 'availableSizes', 'imageKey', 'popular', 'active', 'sortOrder', 'createdAt', 'updatedAt']) &&
                        isValidService(incoming());
 
       allow update: if isAdmin() &&
                        isValidId(serviceId) &&
                        incoming().createdAt == existing().createdAt &&
                        isValidService(incoming()) &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'nameHindi', 'category', 'priceInr', 'unitLabel', 'description', 'imageKey', 'popular', 'active', 'sortOrder', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'nameHindi', 'category', 'priceInr', 'unitLabel', 'description', 'availableSizes', 'imageKey', 'popular', 'active', 'sortOrder', 'updatedAt']);
 
       allow delete: if isAdmin() && isValidId(serviceId);
     }

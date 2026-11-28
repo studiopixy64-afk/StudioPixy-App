@@ -564,7 +564,7 @@ private fun AdminServicesTab(
             ) {
                 Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Seed 27")
+                Text("Seed Catalog")
             }
         }
 
@@ -582,7 +582,8 @@ private fun AdminServicesTab(
                         selectedLabelColor = ObsidianBlack,
                         containerColor = SlateVelvet,
                         labelColor = IvoryCream
-                    )
+                    ),
+                    modifier = Modifier.testTag("admin_filter_ALL")
                 )
             }
             items(ServiceCategory.entries) { cat ->
@@ -595,7 +596,8 @@ private fun AdminServicesTab(
                         selectedLabelColor = ObsidianBlack,
                         containerColor = SlateVelvet,
                         labelColor = IvoryCream
-                    )
+                    ),
+                    modifier = Modifier.testTag("admin_filter_${cat.name}")
                 )
             }
         }
@@ -640,7 +642,9 @@ private fun AdminServicesTab(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = AtelierCharcoal),
                     border = BorderStroke(1.dp, CardBorderGold),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("admin_service_card_${service.id.ifBlank { service.name }}")
                 ) {
                     Row(
                         modifier = Modifier
@@ -669,19 +673,30 @@ private fun AdminServicesTab(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MutedSilver
                             )
+                            if (service.availableSizes.isNotBlank()) {
+                                Text(
+                                    text = "Sizes: ${service.availableSizes}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ChampagneGold.copy(alpha = 0.9f)
+                                )
+                            }
                         }
                         IconButton(
                             onClick = {
                                 editingService = service
                                 showEditor = true
                             },
-                            modifier = Modifier.minimumInteractiveComponentSize()
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("admin_edit_service_${service.id.ifBlank { service.name }}")
                         ) {
                             Icon(Icons.Filled.Edit, contentDescription = "Edit service", tint = ChampagneGold)
                         }
                         IconButton(
                             onClick = { deleteConfirmService = service },
-                            modifier = Modifier.minimumInteractiveComponentSize()
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("admin_delete_service_${service.id.ifBlank { service.name }}")
                         ) {
                             Icon(Icons.Filled.DeleteOutline, contentDescription = "Delete service", tint = CrimsonAlert)
                         }
@@ -746,8 +761,17 @@ private fun ServiceEditorDialog(
     var category by remember { mutableStateOf(initial.categoryEnum) }
     var priceText by remember { mutableStateOf(initial.priceInr.toString()) }
     var unitLabel by remember { mutableStateOf(initial.unitLabel) }
+    var availableSizes by remember { mutableStateOf(initial.availableSizes) }
     var description by remember { mutableStateOf(initial.description) }
-    var imageKey by remember { mutableStateOf(initial.imageKey) }
+    var imageKey by remember {
+        mutableStateOf(
+            if (initial.id.isBlank() && initial.categoryEnum == ServiceCategory.MUG_PRINTING && initial.imageKey == "drawable:img_frames_showcase") {
+                "drawable:img_mug_printing"
+            } else {
+                initial.imageKey
+            }
+        )
+    }
     var popular by remember { mutableStateOf(initial.popular) }
     var active by remember { mutableStateOf(initial.active) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
@@ -820,14 +844,26 @@ private fun ServiceEditorDialog(
                     items(ServiceCategory.entries) { cat ->
                         FilterChip(
                             selected = category == cat,
-                            onClick = { category = cat },
+                            onClick = {
+                                category = cat
+                                if (initial.id.isBlank() && !imageKey.startsWith("data:image") && !imageKey.startsWith("http")) {
+                                    if (cat == ServiceCategory.MUG_PRINTING) {
+                                        imageKey = "drawable:img_mug_printing"
+                                        if (unitLabel == "per item") unitLabel = "per mug"
+                                        if (availableSizes.isBlank()) availableSizes = "11 oz Classic, 15 oz Large"
+                                    } else if (imageKey == "drawable:img_mug_printing") {
+                                        imageKey = "drawable:img_frames_showcase"
+                                    }
+                                }
+                            },
                             label = { Text(cat.displayName, style = MaterialTheme.typography.labelSmall) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = ChampagneGold,
                                 selectedLabelColor = ObsidianBlack,
                                 containerColor = SlateVelvet,
                                 labelColor = IvoryCream
-                            )
+                            ),
+                            modifier = Modifier.testTag("admin_editor_category_${cat.name}")
                         )
                     }
                 }
@@ -867,6 +903,15 @@ private fun ServiceEditorDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                OutlinedTextField(
+                    value = availableSizes,
+                    onValueChange = { availableSizes = it },
+                    label = { Text("Available Sizes (comma separated)") },
+                    placeholder = { Text("e.g. 11 oz Classic, 15 oz Large, Magic Mug") },
+                    singleLine = true,
+                    colors = tfColors,
+                    modifier = Modifier.fillMaxWidth().testTag("admin_service_sizes_input")
+                )
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
@@ -920,6 +965,7 @@ private fun ServiceEditorDialog(
                                 category = category.name,
                                 priceInr = price,
                                 unitLabel = unitLabel.trim().ifBlank { "per item" },
+                                availableSizes = availableSizes.trim(),
                                 description = description.trim(),
                                 imageKey = imageKey,
                                 popular = popular,

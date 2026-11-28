@@ -16,7 +16,8 @@ enum class ServiceCategory(
     PHOTO_FRAMES("Photo Frames", "फोटो फ्रेम"),
     PASSPORT_PHOTO("Passport Photography", "पासपोर्ट फोटो"),
     PHOTOGRAPHY_SERVICES("Photography Services", "फोटोग्राफी सेवाएं"),
-    PHOTO_PRINTING("Photo Printing", "फोटो प्रिंटिंग");
+    PHOTO_PRINTING("Photo Printing", "फोटो प्रिंटिंग"),
+    MUG_PRINTING("Mug Printing", "मग प्रिंटिंग");
 
     companion object {
         fun fromRaw(raw: String?): ServiceCategory =
@@ -197,6 +198,7 @@ data class StudioService(
     val priceInr: Long = 0L,
     val unitLabel: String = "per item",
     val description: String = "",
+    val availableSizes: String = "",
     val imageKey: String = "drawable:img_frames_showcase",
     val popular: Boolean = false,
     val active: Boolean = true,
@@ -207,6 +209,11 @@ data class StudioService(
     val categoryEnum: ServiceCategory
         get() = ServiceCategory.fromRaw(category)
 
+    fun parsedAvailableSizes(): List<String> =
+        availableSizes.split(',', '|')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+
     fun toCreateMap(): Map<String, Any> = mapOf(
         "name" to name.trim().take(80),
         "nameHindi" to nameHindi.trim().take(100),
@@ -214,6 +221,7 @@ data class StudioService(
         "priceInr" to priceInr.coerceIn(0L, 10_000_000L),
         "unitLabel" to unitLabel.trim().ifBlank { "per item" }.take(40),
         "description" to description.trim().take(400),
+        "availableSizes" to availableSizes.trim().take(200),
         "imageKey" to imageKey.take(250_000),
         "popular" to popular,
         "active" to active,
@@ -229,6 +237,7 @@ data class StudioService(
         "priceInr" to priceInr.coerceIn(0L, 10_000_000L),
         "unitLabel" to unitLabel.trim().ifBlank { "per item" }.take(40),
         "description" to description.trim().take(400),
+        "availableSizes" to availableSizes.trim().take(200),
         "imageKey" to imageKey.take(250_000),
         "popular" to popular,
         "active" to active,
